@@ -46,10 +46,7 @@ Rules:
 
 def run_agent(ticker: str) -> dict:
     messages = [
-        {
-            "role": "user",
-            "content": f"Analyze the most recent earnings call for {ticker}."
-        }
+        {"role": "user", "content": f"Analyze the most recent earnings call for {ticker}."}
     ]
 
     while True:
@@ -64,9 +61,12 @@ def run_agent(ticker: str) -> dict:
         if response.stop_reason == "end_turn":
             for block in response.content:
                 if hasattr(block, "text"):
-                    return json.loads(block.text)
-                
-        if response.stop_reason == "tool_use":
+                    try:
+                        return json.loads(block.text)
+                    except json.JSONDecodeError:
+                        return {"error": f"Model returned malformed JSON: {block.text}"}
+
+        elif response.stop_reason == "tool_use":
             messages.append({"role": "assistant", "content": response.content})
 
             tool_results = []
@@ -80,7 +80,13 @@ def run_agent(ticker: str) -> dict:
 
             messages.append({"role": "user", "content": tool_results})
 
+        else:
+            return {"error": f"Unexpected stop reason: {response.stop_reason}"}
+
 def render_report(data: dict) -> str:
+    if "error" in data:
+        return f"\nAgent error: {data['error']}\n"
+
     metrics = data.get("financial_metrics", {})
 
     return f"""
