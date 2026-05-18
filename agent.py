@@ -1,7 +1,10 @@
 import argparse
 import json
-import sys
+
+from dotenv import load_dotenv
 import anthropic
+
+load_dotenv()
 
 client = anthropic.Anthropic()
 
@@ -17,7 +20,7 @@ When given a stock ticker, you must use the web search tool to find information 
 
 Search for the earnings call transcript, press release, and analyst coverage.
 
-You must return your analysis as a single JSON object with exactly these fields:
+You must return your analysis as a single, valid JSON object with exactly these fields:
 {
     "company_name": "Full company name",
     "ticker": "TICKER",
@@ -51,7 +54,7 @@ def run_agent(ticker: str) -> dict:
 
     while True:
         response = client.messages.create(
-            model="claude-sonnet-4-20250514",
+            model="claude-sonnet-4-5",
             max_tokens=1024,
             system=SYSTEM_PROMPT,
             tools=[web_search_tool],
@@ -62,7 +65,10 @@ def run_agent(ticker: str) -> dict:
             for block in response.content:
                 if hasattr(block, "text"):
                     try:
-                        return json.loads(block.text)
+                        text = block.text.strip()
+                        if text.startswith("```"):
+                            text = text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+                        return json.loads(text)
                     except json.JSONDecodeError:
                         return {"error": f"Model returned malformed JSON: {block.text}"}
 
@@ -121,7 +127,7 @@ RAW JSON
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Earnings Call Analyst Agent")
-    parser.add_argument("ticker", type=str, required=True, help="Stock ticker symbol e.g. AAPL")
+    parser.add_argument("ticker", type=str, help="Stock ticker symbol e.g. AAPL")
     args = parser.parse_args()
 
     result = run_agent(args.ticker.upper())
