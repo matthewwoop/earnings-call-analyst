@@ -1,8 +1,11 @@
+import argparse
+import json
+import sys
 import anthropic
 
 client = anthropic.Anthropic()
 
-web_search_tools = {
+web_search_tool = {
     "type": "web_search_20250305",
     "name": "web_search"
 }
@@ -40,3 +43,47 @@ Rules:
 - If earnings data is unavailable or the ticker is unrecognized, return a JSON object with a single field: {"error": "reason"}
 - All fields are required unless returning an error object.
 """
+
+def run_agent(ticker: str) -> dict:
+    messages = [
+        {
+            "role": "user",
+            "content": f"Analyze the most recent earnings call for {ticker}."
+        }
+    ]
+
+    while True:
+        response = client.messages.create(
+            model="claude-sonnet-4-20250514",
+            max_tokens=1024,
+            system=SYSTEM_PROMPT,
+            tools=[web_search_tool],
+            messages=messages
+        )
+
+        if response.stop_reason == "end_turn":
+            for block in response.content:
+                if hasattr(block, "text"):
+                    return json.loads(block.text)
+                
+        if response.stop_reason == "tool_use":
+            messages.append({"role": "assistant", "content": response.content})
+
+            tool_results = []
+            for block in response.content:
+                if block.type == "tool_use":
+                    tool_results.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": block.input.get("query", "")
+                    })
+
+            messages.append({"role": "user", "content": tool_results})
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Earnings Call Analyst Agent")
+    parser.add_argument("ticker", type=str, required=True, help="Stock ticker symbol e.g. AAPL")
+    args = parser.parse_args()
+
+    result = run_agent(args.ticker.upper())
+    print(json.dumps(result, indent=2))
