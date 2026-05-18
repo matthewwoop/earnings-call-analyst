@@ -80,10 +80,43 @@ def run_agent(ticker: str) -> dict:
 
             messages.append({"role": "user", "content": tool_results})
 
+def render_report(data: dict) -> str:
+    metrics = data.get("financial_metrics", {})
+
+    return f"""
+====================================================
+  EARNINGS CALL ANALYSIS — {data.get("ticker")}
+====================================================
+
+Company:          {data.get("company_name")}
+Ticker:           {data.get("ticker")}
+Reporting Period: {data.get("reporting_period")}
+Sentiment:        {data.get("sentiment", "").upper()}
+
+FINANCIAL METRICS
+-----------------
+Revenue:          {metrics.get("revenue")}
+EPS:              {metrics.get("eps")}
+Guidance:         {metrics.get("forward_guidance")}
+
+MANAGEMENT COMMENTARY
+----------------------
+{chr(10).join(f"  • {item}" for item in data.get("management_commentary", []))}
+
+RISKS
+-----
+{chr(10).join(f"  • {item}" for item in data.get("risks", []))}
+
+====================================================
+RAW JSON
+====================================================
+{json.dumps(data, indent=2)}
+"""
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Earnings Call Analyst Agent")
     parser.add_argument("ticker", type=str, required=True, help="Stock ticker symbol e.g. AAPL")
     args = parser.parse_args()
 
     result = run_agent(args.ticker.upper())
-    print(json.dumps(result, indent=2))
+    print(render_report(result))
