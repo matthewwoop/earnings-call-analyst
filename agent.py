@@ -128,7 +128,12 @@ RAW JSON
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Earnings Call Analyst Agent")
     parser.add_argument("ticker", type=str, help="Stock ticker symbol e.g. AAPL")
+    parser.add_argument("--json", action="store_true", help="Output raw JSON only")
     args = parser.parse_args()
 
     result = run_agent(args.ticker.upper())
-    print(render_report(result))
+
+    if args.json:
+        print(json.dumps(result, indent=2))
+    else:
+        print(render_report(result))
